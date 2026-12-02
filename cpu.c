@@ -103,9 +103,28 @@ void fetch(CPU *cpu)
 
 void decode(CPU *cpu)
 {
-    /* TODO: 根据指令选择源寄存器，将读取的值写入 valA 和 valB。
-       栈操作隐式使用 RSP，RNONE 对应的值为 0。 */
-    (void)cpu;
+    // set two register values
+    cpu->valA = cpu->valB = 0;
+
+    // get valA
+    switch(cpu->icode) {
+        case I_RRMOVQ : case I_RMMOVQ : case I_ALU : case I_PUSHQ :
+            cpu->valA = cpu->reg[cpu->rA];
+            break;
+        case I_POPQ : case I_RET :
+            cpu->valA = cpu->reg[RSP];
+            break;
+    }
+
+    // get valB
+    switch(cpu->icode) {
+        case I_RMMOVQ : case I_MRMOVQ : case I_ALU :
+            cpu->valA = cpu->reg[cpu->rB];
+            break;
+        case I_PUSHQ: case I_POPQ : case I_CALL : case I_RET :
+            cpu->valA = cpu->reg[RSP];
+            break;
+    }
 }
 
 void execute(CPU *cpu)
