@@ -8,9 +8,97 @@ void fetch(CPU *cpu)
     cpu->icode = (int)(byte0 >> 4);
     cpu->ifun = (int)(byte0 & 15);
 
-    /* TODO: 校验指令和寄存器编码，处理 halt，读取寄存器字节和立即数，计算 valP。
-       完成实现后删除下面的占位状态。 */
-    cpu->stat = INS;
+    // validate if the instruction is correct
+    if (cpu->icode > I_POPQ) {
+        cpu->stat = INS; 
+        return;
+    }
+    else if (cpu->icode == I_ALU) {
+        if (cpu->ifun > 3) {
+            cpu->stat = INS; 
+            return;
+        }
+    }
+    else if (cpu->icode == I_RRMOVQ || cpu->icode == I_JMP) {
+        if (cpu->ifun > 6) {
+            cpu->stat = INS; 
+            return;
+        }
+    }
+    else if (cpu->ifun) {
+        cpu->stat = INS; 
+        return;
+    }
+    // halt
+    if (cpu->icode == I_HALT) {
+        cpu->stat = HLT;
+        return;
+    }
+
+    //handle all instructions
+    //nop ret
+    if (cpu->icode == I_NOP || cpu->icode == I_RET) {
+        cpu->valP = cpu->pc + 1;
+        return;
+    }
+    // jmp call
+    else if (cpu->icode == I_JMP || cpu->icode == I_CALL) {
+        cpu->valC = read_mem(cpu, cpu->pc + 1, 8);
+        if (cpu->stat != AOK) return;
+        cpu->valP = cpu->pc + 9;
+        return;
+    }
+
+    // set rigisters
+    cpu->rA = RNONE; cpu->rB = RNONE;
+    uint64_t byte1 = read_mem(cpu, cpu->pc + 1, 1);
+    if (cpu->stat != AOK) return;
+    cpu->rA = byte1 >> 4;
+    cpu->rB = byte1 & 0xf;
+
+    // push pop
+    if (cpu->icode == I_PUSHQ || cpu->icode == I_POPQ) {
+        if (cpu->rA == RNONE || cpu->rB != RNONE) {
+            cpu->stat = INS;
+            return;
+        }
+        cpu->valP = cpu->pc + 2;
+        return;
+    }
+
+    // irmov
+    if (cpu->icode == I_IRMOVQ) {
+        if (cpu->rA != RNONE || cpu->rB == RNONE) {
+            cpu->stat = INS;
+            return;
+        }
+        cpu -> valC = read_mem(cpu, cpu->pc + 2, 8);
+        if (cpu->stat != AOK) return;
+        cpu->valP = cpu->pc + 10;
+        return;
+    }
+
+    //rmmov mrmov
+    else if (cpu->icode == I_RMMOVQ || cpu->icode == I_MRMOVQ) {
+        if (cpu->rA == RNONE || cpu->rB == RNONE) {
+            cpu->stat = INS;
+            return;
+        }
+        cpu ->valC = read_mem(cpu, cpu->pc + 2, 8);
+        if (cpu->stat != AOK) return;
+        cpu->valP = cpu->pc + 10;
+        return;
+    }
+
+    // rrmov alu
+    else {
+        if (cpu->rA == RNONE || cpu->rB == RNONE) {
+            cpu->stat = INS;
+            return;
+        }
+        cpu->valP = cpu->pc + 2;
+        return;
+    }
 }
 
 void decode(CPU *cpu)
