@@ -191,10 +191,10 @@ void memory_stage(CPU *cpu)
             write_mem(cpu, cpu->valE, 8, cpu->valP);
             break;
         case I_MRMOVQ :
-            read_mem(cpu, cpu->valE, 8);
+            cpu->valM = read_mem(cpu, cpu->valE, 8);
             break;
         case I_POPQ : case I_RET :
-            read_mem(cpu, cpu->valA, 8);
+            cpu->valM = read_mem(cpu, cpu->valA, 8);
             break;
     }
 }
