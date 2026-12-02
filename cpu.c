@@ -179,9 +179,24 @@ void execute(CPU *cpu)
 
 void memory_stage(CPU *cpu)
 {
-    /* TODO: 根据指令访问内存。pushq 写入 valA，call 写入 valP。
-       读取操作将结果写入 valM，使用 read_mem 和 write_mem 检查地址。 */
+    // set valM
     cpu->valM = 0;
+
+    // read or write memory according to instructions
+    switch(cpu->icode) {
+        case I_RMMOVQ : case I_PUSHQ :
+            write_mem(cpu, cpu->valE, 8, cpu->valA);
+            break;
+        case I_CALL :
+            write_mem(cpu, cpu->valE, 8, cpu->valP);
+            break;
+        case I_MRMOVQ :
+            read_mem(cpu, cpu->valE, 8);
+            break;
+        case I_POPQ : case I_RET :
+            read_mem(cpu, cpu->valA, 8);
+            break;
+    }
 }
 
 void write_back(CPU *cpu)
