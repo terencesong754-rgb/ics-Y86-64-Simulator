@@ -119,10 +119,10 @@ void decode(CPU *cpu)
     // get valB
     switch(cpu->icode) {
         case I_RMMOVQ : case I_MRMOVQ : case I_ALU :
-            cpu->valA = cpu->reg[cpu->rB];
+            cpu->valB = cpu->reg[cpu->rB];
             break;
         case I_PUSHQ: case I_POPQ : case I_CALL : case I_RET :
-            cpu->valA = cpu->reg[RSP];
+            cpu->valB = cpu->reg[RSP];
             break;
     }
 }
@@ -148,9 +148,9 @@ void execute(CPU *cpu)
             cpu->sf = (res >> 63) & 1;
             cpu->of = 0;
             if (cpu->ifun == 0) 
-                cpu->of = ((cpu->valA ^ cpu->valE) & (cpu->valB ^ cpu->valE) >> 63) & 1;
+                cpu->of = (((cpu->valA ^ cpu->valE) & (cpu->valB ^ cpu->valE)) >> 63) & 1;
             else if (cpu->ifun == 1) 
-                cpu->of = ((cpu->valA ^ cpu->valB) & (cpu->valB ^ cpu->valE) >> 63) & 1;
+                cpu->of = (((cpu->valA ^ cpu->valB) & (cpu->valB ^ cpu->valE)) >> 63) & 1;
             break;
         
         case I_RRMOVQ : 
@@ -206,7 +206,7 @@ void write_back(CPU *cpu)
     case I_RRMOVQ:
         if (cpu->cnd) cpu->reg[cpu->rB] = cpu->valE;
         break;
-    case I_MRMOVQ:
+    case I_IRMOVQ : case I_ALU :
         cpu->reg[cpu->rB] = cpu->valE;
         break;
     case I_POPQ : case I_PUSHQ : case I_CALL : case I_RET :
