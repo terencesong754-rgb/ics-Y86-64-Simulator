@@ -34,70 +34,55 @@ void fetch(CPU *cpu)
         cpu->stat = HLT;
         return;
     }
+    cpu->valP = cpu->pc + 1;
+    cpu->rA = cpu->rB = RNONE;
+    cpu->valC = 0;
 
-    //handle all instructions
-    //nop ret
-    if (cpu->icode == I_NOP || cpu->icode == I_RET) {
-        cpu->valP = cpu->pc + 1;
-        return;
-    }
-    // jmp call
-    else if (cpu->icode == I_JMP || cpu->icode == I_CALL) {
-        cpu->valC = read_mem(cpu, cpu->pc + 1, 8);
+    // whether the instruction uses registers or valC
+    int has_reg = 
+        (cpu->icode >= I_RRMOVQ && cpu->icode <= I_ALU) ||
+        cpu->icode == I_PUSHQ ||
+        cpu ->icode == I_POPQ;
+
+    int has_valC =
+        cpu->icode == I_IRMOVQ ||
+        cpu->icode == I_RMMOVQ ||
+        cpu->icode == I_MRMOVQ ||
+        cpu->icode == I_JMP ||
+        cpu->icode == I_CALL;
+
+
+    // fetch code for register
+    if (has_reg) {
+        uint64_t byte1 = read_mem(cpu, cpu->valP, 1);
         if (cpu->stat != AOK) return;
-        cpu->valP = cpu->pc + 9;
-        return;
-    }
 
-    // set rigisters
-    cpu->rA = RNONE; cpu->rB = RNONE;
-    uint64_t byte1 = read_mem(cpu, cpu->pc + 1, 1);
-    if (cpu->stat != AOK) return;
-    cpu->rA = byte1 >> 4;
-    cpu->rB = byte1 & 0xf;
+        cpu->valP++;
+        cpu->rA = byte1 >> 4;
+        cpu->rB = byte1 & 0xf;
 
-    // push pop
-    if (cpu->icode == I_PUSHQ || cpu->icode == I_POPQ) {
-        if (cpu->rA == RNONE || cpu->rB != RNONE) {
+        // validate whether the instruction is correct
+        int valid;
+        if (cpu->icode == I_IRMOVQ) {
+            valid = cpu->rA == RNONE && cpu->rB != RNONE;
+        }
+        else if (cpu->icode == I_PUSHQ || cpu->icode == I_POPQ) {
+            valid = cpu->rA != RNONE && cpu->rB == RNONE;
+        }
+        else { // rrmovq rmmovq mrmovq alu 
+            valid = cpu->rA != RNONE && cpu->rB != RNONE;
+        }
+        if (!valid) {
             cpu->stat = INS;
             return;
         }
-        cpu->valP = cpu->pc + 2;
-        return;
     }
 
-    // irmov
-    if (cpu->icode == I_IRMOVQ) {
-        if (cpu->rA != RNONE || cpu->rB == RNONE) {
-            cpu->stat = INS;
-            return;
-        }
-        cpu -> valC = read_mem(cpu, cpu->pc + 2, 8);
+    // fetch code for valC
+    if (has_valC) {
+        cpu->valC = read_mem(cpu, cpu->valP, 8);
         if (cpu->stat != AOK) return;
-        cpu->valP = cpu->pc + 10;
-        return;
-    }
-
-    //rmmov mrmov
-    else if (cpu->icode == I_RMMOVQ || cpu->icode == I_MRMOVQ) {
-        if (cpu->rA == RNONE || cpu->rB == RNONE) {
-            cpu->stat = INS;
-            return;
-        }
-        cpu ->valC = read_mem(cpu, cpu->pc + 2, 8);
-        if (cpu->stat != AOK) return;
-        cpu->valP = cpu->pc + 10;
-        return;
-    }
-
-    // rrmov alu
-    else {
-        if (cpu->rA == RNONE || cpu->rB == RNONE) {
-            cpu->stat = INS;
-            return;
-        }
-        cpu->valP = cpu->pc + 2;
-        return;
+        cpu->valP += 8;
     }
 }
 
